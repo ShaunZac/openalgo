@@ -11,6 +11,7 @@ api = Api(
 )
 
 # Import namespaces
+from .alerts import api as alerts_ns
 from .analyzer import api as analyzer_ns
 from .basket_order import api as basket_order_ns
 from .cancel_all_order import api as cancel_all_order_ns
@@ -110,4 +111,5 @@ api.add_namespace(place_gtt_order_ns, path="/placegttorder")
 api.add_namespace(modify_gtt_order_ns, path="/modifygttorder")
 api.add_namespace(cancel_gtt_order_ns, path="/cancelgttorder")
 api.add_namespace(gtt_orderbook_ns, path="/gttorderbook")
+api.add_namespace(alerts_ns, path="/alerts")
 api.add_namespace(strategy_ns, path="/strategy")
