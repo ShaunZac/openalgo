@@ -517,7 +517,15 @@ def cancel_order(orderid, auth):
             f"https://api.kite.trade/orders/regular/{orderid}", headers=headers
         )
 
-        response.raise_for_status()
+        if response.status_code >= 400:
+            # Kite says why in the body (e.g. "Order cannot be cancelled as it is being processed. Try later.");
+            # raise_for_status() would replace that with a bare "400 Bad Request".
+            try:
+                reason = response.json().get("message") or response.text
+            except ValueError:
+                reason = response.text
+            logger.warning(f"Zerodha refused to cancel order {orderid}: {reason}")
+            return {"status": "error", "message": f"Failed to cancel order: {reason}"}, response.status_code
         data = response.json()
         logger.debug(f"Cancel order response: {data}")
 
