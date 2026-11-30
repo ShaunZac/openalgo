@@ -21,7 +21,7 @@ from broker.zerodha.mapping.transform_data import (
 )
 from database.auth_db import get_auth_token
 from database.token_db import get_br_symbol, get_oa_symbol
-from utils.httpx_client import get_httpx_client, request_may_have_been_sent
+from utils.httpx_client import get_httpx_client, get_order_httpx_client, request_may_have_been_sent
 from utils.logging import get_logger
 from utils.position_read import (
     PositionReadError,
@@ -279,7 +279,7 @@ def place_order_api(data, auth):
     logger.debug(f"Encoded payload to Zerodha: {payload_encoded}")
 
     # Get the shared httpx client with connection pooling
-    client = get_httpx_client()
+    client = get_order_httpx_client()  # static IP (Zero IP when configured)
 
     headers = {
         "X-Kite-Version": "3",
@@ -507,7 +507,7 @@ def cancel_order(orderid, auth):
 
     try:
         # Get the shared httpx client with connection pooling
-        client = get_httpx_client()
+        client = get_order_httpx_client()  # static IP (Zero IP when configured)
 
         # Set up the request headers
         headers = {"X-Kite-Version": "3", "Authorization": f"token {AUTH_TOKEN}"}
@@ -566,7 +566,7 @@ def modify_order(data, auth):
     payload_encoded = urllib.parse.urlencode(payload)
 
     # Get the shared httpx client with connection pooling
-    client = get_httpx_client()
+    client = get_order_httpx_client()  # static IP (Zero IP when configured)
 
     headers = {
         "X-Kite-Version": "3",

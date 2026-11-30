@@ -166,6 +166,65 @@ def _build_client() -> httpx.Client:
 _client = LazyInit(_build_client, name="httpx-client")
 
 
+#: Zero IP (Snipy): a static IPv6 egress for broker ORDER calls only, so the broker
+#: sees orders from the whitelisted address (SEBI static IP). Configured from the
+#: environment when first used: ZERO_IP_API_KEY (required to enable it),
+#: ZERO_IP_IPV6 (optional; the account's first active address otherwise) and
+#: ZERO_IP_PROXY_URL (optional). Without the key the order calls use the shared
+#: client exactly as before. Never a global proxy: quotes, depth, history and
+#: every other call stay on the shared client.
+ZERO_IP_DEFAULT_URL = "https://zeroip.snipy.in:8443"
+ZERO_IP_TIMEOUT = httpx.Timeout(20.0, connect=10.0)
+
+
+def _zero_ip_proxy() -> httpx.Proxy | None:
+    """The Zero IP proxy with its CONNECT headers, or None when no key is set.
+
+    The key and address go on the CONNECT request to the proxy, never on the
+    request to the broker.
+    """
+    import os
+
+    key = os.environ.get("ZERO_IP_API_KEY", "").strip().strip("'\"")
+    if not key:
+        return None
+    headers = {"Proxy-Authorization": f"Bearer {key}"}
+    ipv6 = os.environ.get("ZERO_IP_IPV6", "").strip().strip("'\"")
+    if ipv6:
+        headers["X-Snipy-Proxy-IPv6"] = ipv6
+    url = os.environ.get("ZERO_IP_PROXY_URL", "").strip().strip("'\"") or ZERO_IP_DEFAULT_URL
+    return httpx.Proxy(url, headers=headers)
+
+
+def _build_order_client() -> httpx.Client | None:
+    proxy = _zero_ip_proxy()
+    if proxy is None:
+        return None
+    client = _BrokerClient(
+        proxy=proxy,
+        trust_env=False,  # never pick up a global HTTPS_PROXY for orders
+        http1=True,
+        http2=False,
+        timeout=ZERO_IP_TIMEOUT,
+        limits=httpx.Limits(max_connections=4, max_keepalive_connections=2, keepalive_expiry=60.0),
+    )
+    logger.info(f"Broker order calls go through the Zero IP proxy at {proxy.url.host}")
+    return client
+
+
+_order_client = LazyInit(_build_order_client, name="httpx-order-client")
+
+
+def get_order_httpx_client() -> httpx.Client:
+    """The client for broker order calls (place, modify, cancel).
+
+    The Zero IP proxied client when ZERO_IP_API_KEY is set, else the shared
+    client. Use it only for calls the broker ties to the static IP.
+    """
+    client = _order_client.get()
+    return client if client is not None else get_httpx_client()
+
+
 def get_httpx_client() -> httpx.Client:
     """
     Returns an HTTP client with automatic protocol negotiation.
