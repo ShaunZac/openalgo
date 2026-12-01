@@ -205,6 +205,10 @@ def transform_order_data(orders):
             "product": order.get("product", ""),
             "orderid": order.get("order_id", ""),
             "order_status": order_status,
+            # Kite's own status, upper-cased. order_status folds TRIGGER PENDING into "open" (actionable), so a
+            # client that must tell a resting stop (TRIGGER PENDING) from a triggered stop whose limit is not yet
+            # filled (OPEN) reads this field (the AlgoTrading ORB daemon's stop-gap check).
+            "broker_status": str(order.get("status") or "").strip().upper(),
             "timestamp": order.get("order_timestamp", ""),
         }
 

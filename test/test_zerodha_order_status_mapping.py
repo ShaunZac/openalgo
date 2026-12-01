@@ -70,3 +70,15 @@ def test_statistics_count_trigger_pending_and_in_flight_as_open():
         "total_open_orders": 3,
         "total_rejected_orders": 1,
     }
+
+
+def test_rest_order_book_keeps_the_broker_status_for_stops():
+    """order_status folds TRIGGER PENDING into open; broker_status tells a resting stop from a triggered one."""
+    resting, triggered, done = transform_order_data(
+        [_order("TRIGGER PENDING", "1"), _order("OPEN", "2"), _order("complete", "3")]
+    )
+
+    assert resting["order_status"] == triggered["order_status"] == "open"
+    assert resting["broker_status"] == "TRIGGER PENDING"
+    assert triggered["broker_status"] == "OPEN"
+    assert done["broker_status"] == "COMPLETE"
