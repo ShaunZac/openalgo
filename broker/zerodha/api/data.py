@@ -39,6 +39,16 @@ def _kite_quote_exchange(oa_exchange: str, brexchange: str | None) -> str:
     return _OA_INDEX_TO_KITE.get(oa_exchange, oa_exchange)
 
 
+def _circuit(quote: dict, key: str):
+    """A circuit limit from a Kite /quote entry as a float, or None when it is absent or not positive (an index, or a
+    feed without it) -- never a 0 a caller could mistake for a real price band."""
+    try:
+        v = float(quote.get(key) or 0)
+    except (TypeError, ValueError):
+        return None
+    return v if v > 0 else None
+
+
 def _best_depth(quote: dict) -> tuple[dict, dict]:
     """Top of book from a Kite /quote entry, as ``(best_bid, best_ask)``.
 
@@ -263,6 +273,10 @@ class BrokerData:
                 "prev_close": quote.get("ohlc", {}).get("close", 0),
                 "volume": quote.get("volume", 0),
                 "oi": quote.get("oi", 0),
+                # The day's price band (Kite: lower_circuit_limit / upper_circuit_limit). None, not 0, when Kite
+                # does not send it: a 0 would read as a real circuit to a caller checking a price against it.
+                "lower_circuit": _circuit(quote, "lower_circuit_limit"),
+                "upper_circuit": _circuit(quote, "upper_circuit_limit"),
             }
 
         except ZerodhaPermissionError as e:
@@ -446,6 +460,8 @@ class BrokerData:
                     "prev_close": quote.get("ohlc", {}).get("close", 0),
                     "volume": quote.get("volume", 0),
                     "oi": quote.get("oi", 0),
+                    "lower_circuit": _circuit(quote, "lower_circuit_limit"),
+                    "upper_circuit": _circuit(quote, "upper_circuit_limit"),
                 },
             }
             results.append(result_item)
